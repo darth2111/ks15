@@ -28,7 +28,9 @@
       --now: #8a6a00; --now-text: #fff0b3; --next: #343019; --next-text: #d9ad4a; --missed: #2d2825; --missed-text: #85746a; --column: rgb(255 196 40 / .13);
     }
   }
-  html { background: var(--bg); }
+  /* без синей подсветки браузера при тапе; выбранное и нажатое видно по самим элементам */
+  html { background: var(--bg); -webkit-tap-highlight-color: transparent; }
+  button, .button, .tasks label.row { -webkit-user-select: none; user-select: none; }
   html.locked, html.locked body { overflow: hidden; }
   body { margin: 0; padding-bottom: 40px; color: var(--text); font: 500 15px/1.5 Roboto, system-ui, "Segoe UI", sans-serif; }
   /* узор из гравюр с рыцарями: неподвижный полупрозрачный слой под всей страницей */
