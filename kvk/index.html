@@ -91,7 +91,8 @@
   .timer > span { display: block; font-size: 12px; color: var(--note); }
   .timer b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
   .timer.bonuses { flex: 1 1 100px; max-width: 420px; }
-  .timer.bonuses b { font-size: 13px; line-height: 1.4; }
+  .timer.bonuses ul { margin: 2px 0 0; padding-left: 16px; font-size: 13px; font-weight: 700; line-height: 1.35; }
+  .timer.bonuses li::marker { color: var(--accent); }
   .timer.ready { background: var(--hint); }
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr)); gap: 12px; align-items: start; }
   .card { padding: 0 14px 10px; background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: 10px; box-shadow: var(--shadow); }
@@ -158,7 +159,8 @@
   #plan th.today::after { top: 4px; right: 4px; }
   #plan tr.active > .name, #plan tr.active > .pts { background-image: linear-gradient(var(--today), var(--today)); }
   /* состояния задания в ячейке: сделано, можно сегодня, впереди, прошло */
-  #plan td.day.go { font-size: 16px; }
+  #plan td.day.go { font-size: 16px; cursor: pointer; }
+  #plan td.day.go:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   #plan td.day.done { background-color: var(--good); color: var(--good-text); }
   #plan td.day.now { background-color: var(--now); color: var(--now-text); }
   #plan td.day.next { background-color: var(--next); color: var(--next-text); }
@@ -191,6 +193,11 @@
   input[type="text"] { box-sizing: border-box; width: 100%; min-width: 0; height: 40px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); font-size: 16px; box-shadow: inset 0 1px 3px rgb(0 0 0 / .08); }
   input[type="text"]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   input::placeholder { color: var(--faint); }
+  select { box-sizing: border-box; width: 100%; height: 40px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); font: inherit; font-size: 16px; }
+  .schedule p { margin: 0 0 4px; }
+  .calc .wide { grid-column: 1 / -1; }
+  .pair { display: flex; align-items: center; gap: 6px; }
+  .pair input { width: 64px; text-align: center; }
   .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; box-sizing: border-box; height: 40px; padding: 3px; border: 1px solid var(--line); border-radius: 6px; background: var(--head); }
   .seg button { padding: 0 4px; font-size: 14px; }
   /* таблицы войск должны помещаться на телефоне без прокрутки вбок */
@@ -241,7 +248,7 @@
     <h2 class="stick" id="day-title"></h2>
     <div class="timers">
       <div class="timer"><span id="timer-title"></span><b id="timer"></b></div>
-      <div class="timer bonuses"><span id="bonus-title"></span><b id="bonus-list"></b></div>
+      <div class="timer bonuses"><span id="bonus-title"></span><ul id="bonus-list"></ul></div>
       <div class="timer" id="pan-timer" hidden><span id="pan-title"></span><b id="pan-value"></b></div>
     </div>
     <div class="cards" id="cards" aria-live="polite"></div>
@@ -253,6 +260,7 @@
       <button type="button" class="button" id="one-day" aria-pressed="false"></button>
       <button type="button" class="button" id="shot">Скриншот</button>
     </div>
+    <p class="note">Нажмите на ячейку, чтобы отметить задание выполненным.</p>
     <div class="scroll">
     <table id="plan">
       <thead>
@@ -279,7 +287,7 @@
         <tr data-id="hammer"><th class="name">Кузнечные молоты</th><td class="pts">4&nbsp;000</td><td class="day d1 no">—</td><td class="day d2 no">—</td><td class="day d3 no">—</td><td class="day d4 go"></td><td class="day d5 go"></td></tr>
       </tbody>
       <tbody>
-        <tr data-id="emblem"><th class="grp" rowspan="2"><span>мастер</span></th><th class="name">Эмблема <small>кроме общих</small></th><td class="pts">6&nbsp;000</td><td class="day d1 no">—</td><td class="day d2 go"></td><td class="day d3 go"></td><td class="day d4 no">—</td><td class="day d5 no">—</td></tr>
+        <tr data-id="emblem"><th class="grp" rowspan="2"><span>мастер</span></th><th class="name">Эмблема <small>только персональные</small></th><td class="pts">6&nbsp;000</td><td class="day d1 no">—</td><td class="day d2 go"></td><td class="day d3 go"></td><td class="day d4 no">—</td><td class="day d5 no">—</td></tr>
         <tr data-id="manuscript"><th class="name">Рукопись</th><td class="pts">60</td><td class="day d1 no">—</td><td class="day d2 go"></td><td class="day d3 go"></td><td class="day d4 no">—</td><td class="day d5 no">—</td></tr>
       </tbody>
       <tbody>
@@ -289,7 +297,8 @@
       </tbody>
     </table>
     </div>
-    <p class="note">Последняя стадия идёт дольше суток: суббота продолжает Д5. Точное окончание смотрите по таймеру события.</p>
+    <p class="note">Эмблемы: перевод общих эмблем в персональные (для мастера) не считается, а использование персональных считается. Двойного зачёта нет.</p>
+    <p class="note">Последняя стадия идёт дольше суток: Д5 продолжается в субботу до 17:00 МСК.</p>
   </section>
 
   <section class="block">
@@ -309,15 +318,30 @@
     <p class="hint">«Ловушку на медведя» проходим в дни сбора (Д2, Д4, Д5): накопление на следующий день не прерывается, а после ивента сбор можно продолжить.</p>
   </section>
 
-  <section class="block">
+  <section class="block" id="perk">
     <h2 class="stick">Перк питомца для сбора</h2>
-    <p><strong>«Хватка гиганта»</strong>: готовим мгновенный сбор на день очков.</p>
-    <ol>
-      <li>Накануне дня сбора отправьте сборщиков и дождитесь, пока все дойдут до точек.</li>
-      <li>Сразу включите перк, чтобы откат начался уже сейчас.</li>
-      <li>До 00:00 новые отряды на точки не отправляйте: перк сработает на первом из них.</li>
-      <li>После 00:00 отправьте отряд на новую точку: она соберётся сразу, очки пойдут в этот день.</li>
-    </ol>
+    <p><strong>«Хватка гиганта»</strong>: первый запуск в <span class="key">00:00</span> в начале каждой сессии сбора (Д2 и Д4–Д5), дальше сразу после перезарядки.</p>
+    <p>Перк можно включить заранее, он подождёт отряда. Накануне сессии включайте, когда все сборщики дойдут до точек, и до 00:00 новые отряды не отправляйте.</p>
+    <div class="calc">
+      <label class="field">Перезарядка вашего перка
+        <select id="perk-cd">
+          <option value="">выберите</option>
+          <option value="15">15 часов</option>
+          <option value="19">19 часов</option>
+          <option value="23">23 часа</option>
+          <option value="more">больше суток</option>
+        </select>
+      </label>
+      <div class="field">
+        <span id="perk-lead-label">Сбор + дорога у ночного отряда</span>
+        <div class="pair" role="group" aria-labelledby="perk-lead-label">
+          <input id="perk-h" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="0" aria-label="Часов"> ч
+          <input id="perk-m" type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="00" aria-label="Минут"> мин
+        </div>
+      </div>
+      <p class="note wide">Перк включается за это время до 00:00, когда отряды уже дошли до точек: откат идёт раньше, запусков больше.</p>
+      <div class="schedule wide" id="perk-schedule" aria-live="polite"></div>
+    </div>
   </section>
 
   <section class="block">
@@ -494,10 +518,12 @@
     return { weekday, secOfDay, week: monday.toISOString().slice(0, 10) };
   }
   const opened = mskNow();
-  // день меняется в 00:00 МСК; суббота пока считается продолжением пятницы (Д5)
-  const today = Math.min(opened.weekday, 5);
-  const isPast = day => day < today;
-  let selected = today;
+  // день меняется в 00:00 МСК. Д5 идёт и в субботу, подготовка заканчивается в 17:00 МСК
+  const PREP_END = 17 * 3600;
+  const ended = time => time.weekday === 6 && time.secOfDay >= PREP_END;
+  const today = ended(opened) ? undefined : Math.min(opened.weekday, 5);
+  const isPast = day => today === undefined || day < today;
+  let selected = today ?? 5;
 
   function duration(sec) {
     const s = Math.ceil(sec - 1e-6), d = Math.floor(s / DAY);
@@ -515,7 +541,7 @@
     4: [{ key: 'troops', text: 'Забрать войска, обученные заранее. Взять назначение Советника, повышать войска 9 → 10, после этого обучать войска 10 ур.' }],
     5: [
       { key: 'intel', text: INTEL },
-      { key: 'long', info: true, text: 'Последняя стадия идёт дольше суток: суббота продолжает Д5. Окончание смотрите по таймеру события.' },
+      { key: 'long', info: true, text: 'Последняя стадия идёт дольше суток: Д5 продолжается в субботу до 17:00 МСК.' },
     ],
   };
 
@@ -528,7 +554,7 @@
   const PREMIER = '<strong>Премьер-министр</strong> (стройка и исследования)';
   const BOOKING = { 1: PREMIER, 2: `<strong>Советник</strong> (запуск обучения), ${PREMIER}`, 4: '<strong>Советник</strong> (повышение войск)', 5: PREMIER };
   const BEAR = target => `«Ловушку на медведя» лучше перенести на завтра: накопление на Д${target} не прервётся.`;
-  const PERK = 'Перк «Хватка гиганта»: когда все сборщики дойдут до точек, включить его. До 00:00 новые отряды на точки не отправлять.';
+  const PERK = 'Перк «Хватка гиганта»: когда все сборщики дойдут до точек, включить его, он подождёт. До 00:00 новые отряды на точки не отправлять.';
   const PREP = [];
   const prepare = (day, target, key, text) => PREP.push({ day, target, key, text });
   for (const [target, who] of Object.entries(BOOKING)) prepare(target - 1, Number(target), 'book', `Забронировать назначения на завтра: ${who}.`);
@@ -543,11 +569,71 @@
     prepare(target - 1, target, 'gather', `Отправить сборщиков так, чтобы они вернулись после 00:00, уже в Д${target}.`);
     prepare(target - 1, target, 'bear', BEAR(target));
   }
-  for (const [day, target] of [[1, 2], [3, 4], [4, 5]]) prepare(day, target, 'perk', PERK);
+  // текст зависит от введённого времени, поэтому считается при показе
+  for (const target of [2, 4]) prepare(target - 1, target, 'perk', () => perkPrepText());
+
+  // ---------- перк «Хватка гиганта» ----------
+
+  // сессии сбора в минутах от 00:00 Д1: Д2, а также Д4 и Д5 до конца подготовки в субботу (день 6)
+  const SESSIONS = [{ start: 1 * 1440, end: 2 * 1440 }, { start: 3 * 1440, end: 5 * 1440 + PREP_END / 60 }];
+  const perkCooldown = () => ({ 15: 15, 19: 19, 23: 23, more: Infinity })[$('perk-cd').value];
+  // сбор + дорога у ночного отряда, минут: за столько до 00:00 перк включается
+  const perkLead = () => Number($('perk-h').value || 0) * 60 + Number($('perk-m').value || 0);
+  const clockOf = minute => `${pad(Math.floor(minute % 1440 / 60))}:${pad(minute % 60)}`;
+  const perkDayName = day => day === 6 ? 'Сб' : `Д${day}`;
+
+  // Перк включают за lead минут до начала сессии, когда отряды уже дошли до точек: откат идёт с этого момента.
+  // В 00:00 срабатывает заготовленный перк, дальше он включается и срабатывает каждый раз, как откат закончился
+  function perkLaunches(cooldown, lead) {
+    const list = [];
+    const add = (minute, first) => list.push({ day: Math.floor(minute / 1440) + 1, time: clockOf(minute), first });
+    for (const { start, end } of SESSIONS) {
+      add(start, true);
+      if (cooldown === Infinity) continue;
+      for (let at = start + Math.max(cooldown * 60 - lead, 0); at < end; at += cooldown * 60) add(at, false);
+    }
+    return list;
+  }
+  const ONCE = 'Перезарядка больше суток: запуск один за сессию сбора. Делайте его ночью, чтобы перк успел перезарядиться к следующим дням сбора.';
+
+  function perkPrepText() {
+    const lead = perkLead();
+    return lead ? `Перк «Хватка гиганта»: не раньше ${clockOf(1440 - lead)}, когда все сборщики дойдут до точек, включить его, он подождёт. До 00:00 новые отряды на точки не отправлять.` : PERK;
+  }
+
+  function showPerkSchedule() {
+    const cooldown = perkCooldown(), lead = perkLead();
+    if (!cooldown) {
+      $('perk-schedule').innerHTML = '<p class="note">Выберите перезарядку: расписание появится здесь и в списке дня.</p>';
+      return;
+    }
+    const byDay = new Map();
+    for (const l of perkLaunches(cooldown, lead)) byDay.set(l.day, [...(byDay.get(l.day) || []), l.time]);
+    $('perk-schedule').innerHTML = (cooldown === Infinity ? `<p class="hint">${ONCE}</p>` : '')
+      + (lead ? `<p><strong>Накануне Д2 и Д4:</strong> включить не раньше ${clockOf(1440 - lead)}</p>` : '')
+      + [...byDay].map(([day, times]) => `<p><strong>${day === 6 ? 'Сб (до 17:00)' : `Д${day}`}:</strong> ${times.join(', ')}</p>`).join('');
+  }
+
+  // пункты списка дня: запуск в полночь идёт первым, остальные — в конце
+  function perkItems(day) {
+    const cooldown = perkCooldown();
+    const mine = perkLaunches(cooldown ?? Infinity, perkLead()).map((l, i) => ({ ...l, i })).filter(l => Math.min(l.day, 5) === day);
+    const item = l => listItem(`${day}:perk-${l.i}-${l.day}-${l.time}`,
+      `<strong>${l.day === 6 ? `${perkDayName(l.day)} ` : ''}${l.time}</strong> — «Хватка гиганта»: `
+      + (l.first ? 'отправить отряд на точку. Не включали накануне — включить.' : 'включить и отправить отряд.')
+      + (cooldown === Infinity ? `<br>${ONCE}` : ''));
+    const start = mine.filter(l => l.first).map(item);
+    const later = mine.filter(l => !l.first).map(item);
+    if (!cooldown && gathers(day)) {
+      later.push(listItem(`${day}:perk-choose`, 'Выберите перезарядку перка, чтобы увидеть все запуски. <button type="button" class="where" data-perk>выбрать</button>', true));
+    }
+    return { start, later };
+  }
 
   const HINTS = {
     troops: 'Возьмите Советника: +50% скорости тренировки, +200 вместимости.',
     speedups: 'Возьмите Премьер-министра: +10% к стройке и исследованиям.',
+    emblem: 'Перевод общих эмблем в персональные (для мастера) не считается, а использование персональных считается. Двойного зачёта нет.',
   };
   const planRows = all('#plan tbody tr');
   const dayCell = (row, day) => row.querySelector(`.d${day}`);
@@ -595,7 +681,7 @@
 
   function showBonuses(day) {
     $('bonus-title').textContent = day ? `Бонусы короля в Д${day}` : 'Бонусы короля с Д1';
-    $('bonus-list').innerHTML = [DAY_BONUS[day], ...BONUSES].filter(Boolean).join('<br>');
+    $('bonus-list').innerHTML = [DAY_BONUS[day], ...BONUSES].filter(Boolean).map(text => `<li>${text}</li>`).join('');
   }
 
   function showDay() {
@@ -605,19 +691,22 @@
 
     const cards = [];
     const { go, off } = dayTasks(day);
+    const perk = perkItems(day);
     const now = [
       ...(NOTES[day] || []).map(n => listItem(`${day}:${n.key}`, n.text, n.info)),
+      ...perk.start,
       ...go.map(t => taskItem(day, t)),
       ...off.map(t => `<li class="off"><div class="row"><span class="tick">—</span><span class="task">Не тратить: ${t.name}</span></div></li>`),
     ];
-    // сбор завтра не продолжается: отряды пора вернуть
+    now.push(...perk.later);
+    // сбор завтра не продолжается: пора вернуть отряды
     if (gathers(day) && !gathers(day + 1)) {
-      now.push(listItem(`${day}:return`, day < 5 ? 'Вернуть отряды со сборов до 00:00: завтра сбор не идёт в зачёт.' : 'Вернуть отряды со сборов до конца подготовки.'));
+      now.push(listItem(`${day}:return`, day < 5 ? 'Вернуть отряды со сборов до 00:00: завтра сбор не идёт в зачёт.' : 'Вернуть отряды со сборов до 17:00 МСК субботы.'));
     }
     if (now.length) cards.push(card('Что сделать', now));
 
     for (let target = day + 1; target <= 5; target++) {
-      const items = PREP.filter(a => a.day === day && a.target === target).map(a => listItem(`${day}:${target}:${a.key}`, a.text));
+      const items = PREP.filter(a => a.day === day && a.target === target).map(a => listItem(`${day}:${target}:${a.key}`, typeof a.text === 'function' ? a.text() : a.text));
       if (items.length) cards.push(card(aheadTitle(target - day, target), items));
     }
     $('cards').innerHTML = cards.join('');
@@ -640,6 +729,9 @@
         cell.classList.add(state);
         [cell.textContent, cell.title] = STATES[state];
         cell.setAttribute('aria-label', cell.title);
+        cell.tabIndex = 0;
+        cell.setAttribute('role', 'button');
+        cell.setAttribute('aria-pressed', state === 'done');
       }
     }
   }
@@ -704,6 +796,27 @@
     });
   }
 
+  // ячейку таблицы можно отметить выполненной, не возвращаясь к списку дня
+  function toggleCell(cell) {
+    const day = Number(cell.className.match(/\bd(\d)\b/)[1]);
+    const key = `${day}:${cell.parentElement.dataset.id}`;
+    done.items[key] = !done.items[key];
+    store.set('kvk-done', done);
+    paintPlan();
+    showDay();
+    showPanTimer(mskNow());
+  }
+  $('plan').addEventListener('click', e => {
+    const cell = e.target.closest('td.day.go');
+    if (cell) toggleCell(cell);
+  });
+  $('plan').addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('td.day.go')) {
+      e.preventDefault();
+      toggleCell(e.target);
+    }
+  });
+
   document.addEventListener('change', e => {
     if (!e.target.matches('[data-done]')) return;
     done.items[e.target.dataset.done] = e.target.checked;
@@ -715,12 +828,13 @@
 
   function tick() {
     const now = mskNow();
-    // сменился день: перечитываем страницу, чтобы обновить отметки и «сегодня»
-    if (now.weekday !== opened.weekday) { location.reload(); return; }
-    // Д5 тянется через субботу: считаем до её конца
+    // сменился день или закончилась подготовка: перечитываем страницу, чтобы обновить отметки и «сегодня»
+    if (now.weekday !== opened.weekday || ended(now) !== ended(opened)) { location.reload(); return; }
+    // Д5 тянется через субботу до 17:00 МСК
     const last = today === 5;
-    $('timer-title').textContent = last ? 'До конца Д5 (конец субботы)' : 'До смены дня (00:00 МСК)';
-    $('timer').textContent = duration((last ? 7 - now.weekday : 1) * DAY - now.secOfDay);
+    $('timer-title').textContent = today === undefined ? 'Подготовка' : last ? 'До конца подготовки (сб, 17:00 МСК)' : 'До смены дня (00:00 МСК)';
+    $('timer').textContent = today === undefined ? 'закончена'
+      : duration(last ? (6 - now.weekday) * DAY + PREP_END - now.secOfDay : DAY - now.secOfDay);
     showPanTimer(now);
   }
 
@@ -829,7 +943,37 @@
     for (const wrapper of all('.scroll')) wrapper.classList.toggle('fits', wrapper.querySelector('table').offsetWidth <= wrapper.clientWidth + 1);
     onScroll();
   }
+  // выбранная перезарядка запоминается и подставляется в расписание каждого дня
+  $('perk-cd').value = store.get('kvk-perk-cd') || '';
+  const savedLead = store.get('kvk-perk-lead') || {};
+  $('perk-h').value = savedLead.h ?? '';
+  $('perk-m').value = savedLead.m ?? '';
+  function refreshPerk() {
+    showPerkSchedule();
+    showDay();
+    measure();
+  }
+  $('perk-cd').addEventListener('change', () => {
+    store.set('kvk-perk-cd', $('perk-cd').value);
+    refreshPerk();
+  });
+  for (const id of ['perk-h', 'perk-m']) {
+    $(id).addEventListener('input', () => {
+      // только цифры; часов не больше 23, минут не больше 59
+      const input = $(id), max = id === 'perk-h' ? 23 : 59;
+      input.value = input.value.replace(/\D/g, '').slice(0, 2);
+      if (Number(input.value) > max) input.value = String(max);
+      store.set('kvk-perk-lead', { h: $('perk-h').value, m: $('perk-m').value });
+      refreshPerk();
+    });
+  }
+  document.addEventListener('click', e => {
+    if (!e.target.closest('[data-perk]')) return;
+    $('perk').scrollIntoView({ behavior: 'smooth' });
+    $('perk-cd').focus({ preventScroll: true });
+  });
   paintPlan();
+  showPerkSchedule();
   showDay();
   updateCalculator();
   tick();
