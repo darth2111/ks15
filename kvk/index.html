@@ -40,7 +40,7 @@
   }
   /* без синей подсветки браузера при тапе; выбранное и нажатое видно по самим элементам */
   html { background: var(--bg); -webkit-tap-highlight-color: transparent; }
-  button, .button, .tasks label.row { -webkit-user-select: none; user-select: none; }
+  button, .button, .tasks .row { -webkit-user-select: none; user-select: none; }
   html.locked, html.locked body { overflow: hidden; }
   body { margin: 0; padding-bottom: 40px; color: var(--text); font: 500 15px/1.5 Roboto, system-ui, "Segoe UI", sans-serif; }
   /* узор из гравюр с рыцарями: неподвижный полупрозрачный слой под всей страницей */
@@ -100,7 +100,7 @@
   .tasks { list-style: none; margin: 0; padding: 0; }
   .tasks li { border-top: 1px solid var(--grid); }
   .tasks .row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; }
-  .tasks label.row { cursor: pointer; }
+  .tasks [data-check] { cursor: pointer; }
   .tasks .where { margin-left: 4px; color: var(--text); }
   .tick { flex: none; width: 22px; height: 22px; margin: 1px 0 0; text-align: center; accent-color: var(--accent); }
   .task { flex: 1; min-width: 0; }
@@ -730,8 +730,18 @@
   if (done?.week !== opened.week) done = { week: opened.week, items: {} };
   done.marks ??= {};
 
+  // Раньше галочка заметки и метка задания делили один ключ (разведмиссии и войска совпадали с заметками).
+  // Старые отметки заданий переносим в метки, а двусмысленные «intel» и «troops» отбрасываем: чья это отметка, неизвестно
+  const taskIds = new Set(planRows.map(row => row.dataset.id));
+  for (const key of Object.keys(done.items)) {
+    const [, id, extra] = key.split(':');
+    if (extra !== undefined || !taskIds.has(id)) continue;
+    if (done.items[key] && !['intel', 'troops'].includes(id) && !done.marks[key]) done.marks[key] = 'done';
+    delete done.items[key];
+  }
+
   // метка задания из таблицы: цель, выполнено или отказ; прежние галочки считаются выполненными
-  const markOf = key => done.marks[key] ?? (done.items[key] ? 'done' : undefined);
+  const markOf = key => done.marks[key];
   const MARK_SIGNS = { goal: '⚑', done: '✓', skip: '✕' };
   // в квадрате списка значки рисуются, а не пишутся шрифтом: так они всегда по центру
   const ICON = path => `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">${path}</svg>`;
@@ -755,7 +765,6 @@
   }
   function cycleMark(key) {
     const mark = nextMark(markOf(key), Number(key.split(':')[0]));
-    delete done.items[key];
     if (mark) done.marks[key] = mark; else delete done.marks[key];
     store.set('kvk-done', done);
     // список дня перерисовывается целиком: возвращаем фокус тому, кто его имел (клавиатура)
@@ -768,8 +777,8 @@
 
   const listItem = (id, html, info) => info
     ? `<li><div class="row"><span class="tick"></span><span class="task">${html}</span></div></li>`
-    : `<li class="${done.items[id] ? 'done' : ''}"><label class="row"><input type="checkbox" class="tick" data-done="${id}"${done.items[id] ? ' checked' : ''}>`
-      + `<span class="task">${html}</span></label></li>`;
+    : `<li class="${done.items[id] ? 'is-done' : ''}"><div class="row" role="button" tabindex="0" data-check="${id}" aria-pressed="${Boolean(done.items[id])}">`
+      + `<span class="mark ${done.items[id] ? 'done' : ''}">${done.items[id] ? MARK_ICONS.done : ''}</span><span class="task">${html}</span></div></li>`;
   // задание из таблицы: нажатие по строке меняет метку
   function taskItem(day, t) {
     const key = `${day}:${t.id}`, mark = markOf(key);
@@ -802,7 +811,7 @@
     const { go, off } = dayTasks(day);
     const perk = perkItems(day);
     const now = [
-      ...(NOTES[day] || []).map(n => listItem(`${day}:${n.key}`, n.text, n.info)),
+      ...(NOTES[day] || []).map(n => listItem(`${day}:note:${n.key}`, n.text, n.info)),
       ...perk.start,
       ...go.map(t => taskItem(day, t)),
       ...off.map(t => `<li class="off"><div class="row"><span class="tick">—</span><span class="task">Не тратить: ${t.name}</span></div></li>`),
@@ -915,26 +924,30 @@
 
   // метку можно менять и в ячейке таблицы, и в списке дня
   const cellKey = cell => `${Number(cell.className.match(/\bd(\d)\b/)[1])}:${cell.parentElement.dataset.id}`;
+  // остальные пункты списка (заметки, подготовка, перк): только «выполнено» или нет
+  function toggleCheck(row) {
+    const id = row.dataset.check, on = !done.items[id];
+    done.items[id] = on;
+    store.set('kvk-done', done);
+    row.setAttribute('aria-pressed', on);
+    row.querySelector('.mark').className = `mark${on ? ' done' : ''}`;
+    row.querySelector('.mark').innerHTML = on ? MARK_ICONS.done : '';
+    row.closest('li').classList.toggle('is-done', on);
+    showPanTimer(mskNow());
+  }
   document.addEventListener('click', e => {
-    const cell = e.target.closest('#plan td.day.go'), row = e.target.closest('[data-mark]');
+    const cell = e.target.closest('#plan td.day.go'), row = e.target.closest('[data-mark]'), check = e.target.closest('[data-check]');
     if (cell) cycleMark(cellKey(cell));
     else if (row) cycleMark(row.dataset.mark);
+    else if (check) toggleCheck(check);
   });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
-    const cell = e.target.closest?.('#plan td.day.go'), row = e.target.closest?.('[data-mark]');
-    if (!cell && !row) return;
+    const cell = e.target.closest?.('#plan td.day.go'), row = e.target.closest?.('[data-mark]'), check = e.target.closest?.('[data-check]');
+    if (!cell && !row && !check) return;
     e.preventDefault();
-    cycleMark(cell ? cellKey(cell) : row.dataset.mark);
-  });
-
-  document.addEventListener('change', e => {
-    if (!e.target.matches('[data-done]')) return;
-    done.items[e.target.dataset.done] = e.target.checked;
-    store.set('kvk-done', done);
-    e.target.closest('li').classList.toggle('done', e.target.checked);
-    paintPlan();
-    showPanTimer(mskNow());
+    if (check && !cell && !row) toggleCheck(check);
+    else cycleMark(cell ? cellKey(cell) : row.dataset.mark);
   });
 
   function tick() {
