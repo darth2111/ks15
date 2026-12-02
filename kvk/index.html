@@ -1116,8 +1116,9 @@
   // фраза выбирается случайно и после показа не повторяется ещё NAME_LOCK показов
   const NAME_LOCK = 5;
   let recentNames = store.get('kvk-name-recent') ?? [];
-  // при каждом открытии страницы первой показывается первая фраза списка, дальше выбор случайный
-  let firstName = true;
+  // у посетителя первой показывается первая фраза списка, дальше выбор случайный;
+  // признак показа и история хранятся в браузере и переживают перезагрузку
+  let firstName = !store.get('kvk-name-seen');
   function nextName() {
     // если фраз мало, блокировка короче: чередоваться должны хотя бы две
     const lock = Math.min(NAME_LOCK, KVK_NAMES.length - 1);
@@ -1125,6 +1126,7 @@
     const free = KVK_NAMES.filter(name => !blocked.includes(name));
     const name = firstName ? KVK_NAMES[0] : free[Math.floor(Math.random() * free.length)];
     firstName = false;
+    store.set('kvk-name-seen', true);
     // история есть и в памяти: блокировка работает, даже когда браузер не даёт хранить данные
     recentNames = [...recentNames, name].slice(-NAME_LOCK);
     store.set('kvk-name-recent', recentNames);
