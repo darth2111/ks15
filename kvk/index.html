@@ -245,11 +245,14 @@
   .warning { color: var(--danger); font-weight: 700; }
   #share-link { font-size: 14px; }
   /* чужая таблица по ссылке: плашка сверху и рамка вокруг таблицы */
-  .viewing { margin-top: 16px; padding: 10px 14px; border: 2px solid var(--goal-text); border-radius: 10px; background: var(--goal); color: var(--goal-text); }
-  .viewing p { margin: 0 0 8px; }
-  .viewing .actions { margin-top: 0; }
-  .viewing [hidden], .actions[hidden], .button[hidden] { display: none; }
-  .viewing.flash { animation: flash .6s; }
+  .view-panel { position: sticky; top: var(--head-h, 0px); z-index: 15; margin: 10px 0 0; box-sizing: border-box; padding: 8px 14px; border: 2px solid var(--goal-text); border-radius: 10px; background: var(--goal); color: var(--goal-text); }
+  .view-panel p { margin: 0 0 8px; }
+  .view-panel .actions { margin: 0; }
+  .view-panel.compact { padding-block: 6px; }
+  .view-panel.compact #viewing-text { display: none; }
+  .view-panel [hidden], .actions[hidden], .button[hidden], .view-panel[hidden] { display: none; }
+  .view-panel.flash { animation: flash .6s; }
+  html.viewing .stick { padding-top: 6px; }
   @keyframes flash { 30% { box-shadow: 0 0 0 4px var(--accent); } }
   html.viewing #plan { outline: 3px solid var(--goal-text); outline-offset: 3px; }
   html.viewing #plan td.day.go, html.viewing .tasks [data-mark], html.viewing .tasks [data-check] { cursor: not-allowed; }
@@ -281,7 +284,7 @@
   </div>
 </header>
 <main>
-  <div class="viewing" id="viewing" role="status" hidden>
+  <div class="view-panel" id="viewing" role="status" hidden>
     <p id="viewing-text"></p>
     <p class="warning" id="viewing-confirm" hidden>Заменить ваши метки заданий метками из ссылки? Ваши текущие метки пропадут.</p>
     <div class="actions" id="viewing-actions"><button type="button" class="button" id="viewing-back">Вернуться к моей</button><button type="button" class="button" id="viewing-adopt">Взять себе</button></div>
@@ -1085,7 +1088,8 @@
 
   // ---------- высота липких шапки и названий разделов ----------
 
-  const pageHeader = document.querySelector('.top');
+  const pageHeader = document.querySelector('.top'), viewPanel = document.getElementById('viewing');
+  const stackHeight = () => pageHeader.offsetHeight + (viewPanel.hidden ? 0 : viewPanel.offsetHeight);
   // таблицу шире экрана CSS не может держать с липкой шапкой: сдвигаем шапку сами
   function onScroll() {
     for (const wrapper of all('.scroll')) {
@@ -1093,16 +1097,17 @@
       let shift = 0;
       if (!wrapper.classList.contains('fits')) {
         const title = wrapper.closest('.block').querySelector('.stick');
-        const limit = pageHeader.offsetHeight + title.offsetHeight;
+        const limit = stackHeight() + title.offsetHeight;
         const room = table.offsetHeight - 2 * table.tHead.offsetHeight;
         shift = Math.max(0, Math.min(limit - table.getBoundingClientRect().top, room));
       }
       for (const cell of table.tHead.rows[0].cells) cell.style.transform = shift ? `translateY(${shift}px)` : '';
     }
-    for (const title of all('.stick')) title.classList.toggle('stuck', title.getBoundingClientRect().top <= pageHeader.offsetHeight + 1);
+    for (const title of all('.stick')) title.classList.toggle('stuck', title.getBoundingClientRect().top <= stackHeight() + 1);
   }
   function measure() {
-    document.documentElement.style.setProperty('--top', pageHeader.offsetHeight + 'px');
+    document.documentElement.style.setProperty('--head-h', pageHeader.offsetHeight + 'px');
+    document.documentElement.style.setProperty('--top', stackHeight() + 'px');
     for (const title of all('.stick')) title.parentElement.style.setProperty('--stick', title.offsetHeight + 'px');
     for (const wrapper of all('.scroll')) wrapper.classList.toggle('fits', wrapper.querySelector('table').offsetWidth <= wrapper.clientWidth + 1);
     onScroll();
@@ -1181,6 +1186,7 @@
   let viewing = false, ownDone = null;
   function banner(text, canAdopt) {
     $('viewing').hidden = false;
+    $('viewing').classList.remove('compact');
     $('viewing-text').textContent = text;
     $('viewing-confirm').hidden = true;
     $('viewing-ask').hidden = true;
@@ -1228,7 +1234,23 @@
     document.documentElement.classList.add('viewing');
     banner(`Таблица по ссылке (КвК №${KVK_NUMBER}). Ваши метки не затронуты, менять эту таблицу нельзя.`, true);
   }
-  addEventListener('hashchange', () => { applyHash(); render(); });
+  // при открытии ссылки таблица прокручивается так, что заголовок «Задания по дням» почти упирается в рамку панели
+  let panelAnchor = 0;
+  function scrollToPlan() {
+    const section = $('plan').closest('section');
+    measure();
+    window.scrollTo(0, scrollY + section.getBoundingClientRect().top - stackHeight());
+    panelAnchor = scrollY;
+  }
+  // панель сжимается до двух кнопок при прокрутке вниз и возвращается при прокрутке назад; зазор между порогами
+  // больше, чем изменение высоты панели, поэтому она не дёргается на границе
+  addEventListener('scroll', () => {
+    if (!viewing || !$('viewing-ask').hidden) return;
+    const panel = $('viewing'), compact = panel.classList.contains('compact');
+    if (!compact && scrollY > panelAnchor + 90) panel.classList.add('compact');
+    else if (compact && scrollY < panelAnchor + 20) panel.classList.remove('compact');
+  }, { passive: true });
+  addEventListener('hashchange', () => { applyHash(); render(); if (viewing) scrollToPlan(); });
   $('viewing-back').addEventListener('click', () => { leaveView(); clearHash(); render(); });
   $('viewing-adopt').addEventListener('click', () => {
     $('viewing-confirm').hidden = false;
@@ -1284,6 +1306,10 @@
     navigator.share({ title: `КвК №${KVK_NUMBER}: моя таблица`, url: $('share-link').value }).catch(() => {});
   });
   applyHash();
+  if (viewing) {
+    const loaded = document.readyState === 'complete' ? Promise.resolve() : new Promise(done => addEventListener('load', done, { once: true }));
+    Promise.all([document.fonts.ready, loaded]).then(() => requestAnimationFrame(scrollToPlan));
+  }
 
   paintPlan();
   showPerkSchedule();
@@ -1292,7 +1318,7 @@
   tick();
   setInterval(tick, 1000);
   const sizes = new ResizeObserver(measure);
-  for (const el of [pageHeader, ...all('.stick'), ...all('.scroll')]) sizes.observe(el);
+  for (const el of [pageHeader, viewPanel, ...all('.stick'), ...all('.scroll')]) sizes.observe(el);
   addEventListener('scroll', onScroll, { passive: true });
   addEventListener('resize', measure);
   document.fonts.ready.then(measure);
