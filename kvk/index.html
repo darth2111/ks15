@@ -7,6 +7,27 @@
 <meta name="theme-color" content="#ece3cd" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#332f22" media="(prefers-color-scheme: dark)">
 <title>КвК — этап подготовки</title>
+<script>
+// ==================== БОНУСЫ КОРОЛЯ: редактировать здесь ====================
+// on: true — бонус показывается, on: false — выключен (строку можно не удалять).
+// Новый бонус — новая строка в нужном списке. Кавычки « » вокруг названия добавятся сами.
+const KING_BONUSES = {
+  // общие: действуют всю подготовку
+  stageTitle: 'Мощь государств',
+  stage: [
+    { on: true, text: 'тренировка +25%' },
+    { on: true, text: 'стройка +5%' },
+    { on: true, text: 'исследования +5%' },
+  ],
+  // на один день (day: 1–5): сутки, с 00:00 до 00:00 МСК; пятничный (day: 5) на субботу не переходит
+  days: [
+    { on: true, day: 1, name: 'Гражданское строительство', text: 'стройка +10%' },
+    { on: true, day: 4, name: 'Мобилизация', text: 'тренировка +30%' },
+    { on: true, day: 5, name: 'Свежие идеи', text: 'скорость исследований +10%' },
+  ],
+};
+// ============================================================================
+</script>
 <meta name="description" content="Задания по дням, что подготовить заранее и калькулятор войск.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ru_RU">
@@ -294,7 +315,7 @@
     <h2 class="stick" id="day-title"></h2>
     <div class="timers">
       <div class="timer"><span id="timer-title"></span><b id="timer"></b></div>
-      <div class="timer bonuses"><span id="bonus-title"></span><ul id="bonus-list"></ul></div>
+      <div class="timer bonuses" id="bonus-box"><span id="bonus-title"></span><ul id="bonus-list"></ul></div>
       <div class="timer" id="pan-timer" hidden><span id="pan-title"></span><b id="pan-value"></b></div>
     </div>
     <div class="cards" id="cards" aria-live="polite"></div>
@@ -399,11 +420,8 @@
       <li><strong>Советник</strong>: скорость тренировок +50%, вместимость тренировок +200. Брать перед запуском обучения и повышением войск.</li>
       <li><strong>Премьер-министр</strong>: скорость строительства и исследований +10%. Брать перед стройкой и исследованиями.</li>
     </ul>
-    <p><strong>«Мощь государств», всю подготовку:</strong> тренировка +25%, стройка +5%, исследования +5%.</p>
-    <ul>
-      <li><strong>Д1</strong>: «Гражданское строительство», стройка +10% на сутки.</li>
-      <li><strong>Д4</strong>: «Мобилизация», скорость тренировки войск +30% на сутки.</li>
-    </ul>
+    <p id="stage-bonuses"></p>
+    <ul id="day-bonuses"></ul>
   </section>
 
   <h2 class="group">Войска</h2>
@@ -647,9 +665,10 @@
     ],
   };
 
-  // действуют всю подготовку (Д1–Д5) и дополнительно в отдельные дни
-  const BONUSES = ['тренировка +25%', 'стройка +5%', 'исследования +5%'];
-  const DAY_BONUS = { 1: '«Гражданское строительство»: стройка +10%', 4: '«Мобилизация»: тренировка +30%' };
+  // бонусы короля: списки лежат в начале файла (KING_BONUSES), выключенные (on: false) не показываются
+  const bonusConfig = typeof KING_BONUSES === 'object' && KING_BONUSES || {};
+  const stageBonuses = (bonusConfig.stage || []).filter(b => b.on);
+  const dayBonuses = (bonusConfig.days || []).filter(b => b.on);
 
   // что подготовить: day — когда делать, target — к какому дню
   const PAN = ['Запустить Пана после 16:00 МСК, с последней пачкой.', 'Задания от Пана и из пачки 16:00 не выполнять.<br>Пачки 00:00 и 08:00 выполнять как обычно.'];
@@ -839,7 +858,21 @@
 
   function showBonuses(day) {
     $('bonus-title').textContent = day ? `Бонусы короля в Д${day}` : 'Бонусы короля с Д1';
-    $('bonus-list').innerHTML = [DAY_BONUS[day], ...BONUSES].filter(Boolean).map(text => `<li>${text}</li>`).join('');
+    // однодневный бонус кончается в 00:00: в субботу пятничного уже нет, хотя Д5 ещё идёт
+    const over = day === 5 && opened.weekday === 6 && !ended(opened);
+    const list = [
+      ...dayBonuses.filter(b => b.day === day && !over).map(b => b.name ? `«${b.name}»: ${b.text}` : b.text),
+      ...stageBonuses.map(b => b.text),
+    ];
+    $('bonus-box').hidden = !list.length;
+    $('bonus-list').innerHTML = list.map(text => `<li>${text}</li>`).join('');
+  }
+  // те же списки в разделе «Назначения и бонусы короля»
+  function showBonusReference() {
+    $('stage-bonuses').hidden = !stageBonuses.length;
+    $('stage-bonuses').innerHTML = `<strong>«${bonusConfig.stageTitle}», всю подготовку:</strong> ${stageBonuses.map(b => b.text).join(', ')}.`;
+    $('day-bonuses').innerHTML = [...dayBonuses].sort((a, b) => a.day - b.day)
+      .map(b => `<li><strong>Д${b.day}</strong>: ${b.name ? `«${b.name}», ` : ''}${b.text} на сутки${b.day === 5 ? ' (на субботу не переходит)' : ''}.</li>`).join('');
   }
 
   function showDay() {
@@ -1311,6 +1344,7 @@
     Promise.all([document.fonts.ready, loaded]).then(() => requestAnimationFrame(scrollToPlan));
   }
 
+  showBonusReference();
   paintPlan();
   showPerkSchedule();
   showDay();
